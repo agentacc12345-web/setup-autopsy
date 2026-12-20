@@ -467,7 +467,7 @@
     });
 
     /* top risks strip */
-    var ry = Math.round(742 * S);
+    var ry = Math.round(700 * S);
     x.fillStyle = rule; x.fillRect(M, ry - Math.round(40 * S), W1 - 2 * M, Math.round(1.5 * S));
     x.fillStyle = dim; x.font = Math.round(13 * S) + 'px ' + mono;
     x.fillText('TOP RISKS', M, ry - Math.round(12 * S));
