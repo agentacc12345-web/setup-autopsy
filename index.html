@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src https://base-rpc.publicnode.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Agent Setup Autopsy — 10-point Claude Code setup grade + hardening patch bundle</title>
+<meta name="description" content="Paste CLAUDE.md, .claude/settings.json, .mcp.json and hook scripts. Get a 0–100 setup grade (A–F) against Anthropic's 2026-12-16 best-practice reset and a drop-in hardening patch bundle. Runs in this tab — nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f2efe9'/%3E%3Crect x='12' y='14' width='40' height='36' fill='none' stroke='%23a63a2a' stroke-width='4'/%3E%3Cpath d='M20 24h24M20 32h16M20 40h20' stroke='%2316181a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="topbar">
+  <span class="topbar-k mono">ALSO FROM US</span>
+  <a class="topbar-link qa" href="https://agentacc12345-web.github.io/quota-autopsy/">
+    <span class="topbar-t">Burned your quota? <b>Quota Autopsy</b> →</span>
+  </a>
+  <span class="topbar-sep mono dim">·</span>
+  <a class="topbar-link tt" href="https://agentacc12345-web.github.io/tokentrim/">
+    <span class="topbar-t">Free API cost calculator: <b>TokenTrim</b> →</span>
+  </a>
+</div>
+
+<header class="masthead">
+  <div class="mast-left">
+    <span class="marks">AGENT&nbsp;SETUP&nbsp;AUTOPSY</span>
+    <span class="rule-v"></span>
+    <span class="kicker">Setup grade + hardening patch</span>
+  </div>
+  <div class="mast-right">
+    <span class="mono dim small">LOCAL · NO UPLOAD</span>
+    <button id="theme" class="btn-plain mono" type="button" aria-label="Switch theme">CONTRAST</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ─────────────────────────────────────────────── intake -->
+  <section id="intake" class="intake">
+    <p class="label">CASE INTAKE</p>
+    <h1>Grade this Claude Code setup in <span class="accent">10 seconds</span>.</h1>
+    <p class="lede">
+      Paste <span class="mono">CLAUDE.md</span>, <span class="mono">.claude/settings.json</span>, <span class="mono">.mcp.json</span>
+      and your hook scripts. Nothing to install — the page grades them here, in this tab, against
+      Anthropic's 2026-12-16 reset ("our best practices moved from the prompt to your setup") and the 2026
+      config-file supply-chain advisories. You get a 0–100 setup grade, the three risks to fix first, and — when you unlock —
+      a drop-in patch bundle. The files never leave your machine.
+    </p>
+
+    <ul class="claims" aria-label="Why not a CLI">
+      <li><b>Zero install</b><span>No CLI, no npm, no account</span></li>
+      <li><b>100% local</b><span>Setup files never leave this tab</span></li>
+      <li><b>10-point rubric</b><span>2026-12-16 reset + 2026 CVEs</span></li>
+      <li><b>Patch bundle ZIP</b><span>settings, Stop hook, CI, REVIEW</span></li>
+      <li><b>Shareable grade card</b><span>PNG, 1600×900</span></li>
+    </ul>
+
+    <p class="price-line mono">Free preview · Full 10-point audit + patch bundle ZIP $5 (USDC on Base) · Nothing is uploaded</p>
+
+    <div class="sample-row">
+      <button id="load-broken" class="btn" type="button">Load broken sample</button>
+      <button id="load-hardened" class="btn ghost" type="button">Load hardened sample</button>
+      <span class="mono dim small">one click fills all four tabs and grades it — broken scores F, hardened scores A</span>
+    </div>
+
+    <div id="secret-warning" class="warn-strip" role="note">
+      <span class="warn-k mono">DO NOT PASTE</span>
+      <span class="warn-t"><b>.env</b>, <b>~/.claude.json</b>, API keys or live tokens. The page never uploads anything,
+      but secrets do not belong in an audit. Plain-text key patterns are flagged and masked in the report.</span>
+    </div>
+
+    <div id="secret-banner" class="secret-banner" role="alert" hidden>
+      <span class="warn-k mono">SECRET DETECTED</span>
+      <span id="secret-banner-text" class="warn-t"></span>
+    </div>
+
+    <div class="editor">
+      <div class="tabs" role="tablist" aria-label="Setup files">
+        <button class="tab active" role="tab" id="tab-claude" data-tab="claude" aria-controls="panel-claude" aria-selected="true" type="button">
+          <span class="tab-n mono">01</span> CLAUDE.md <span class="tab-dot" id="dot-claude" aria-hidden="true"></span>
+        </button>
+        <button class="tab" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false" type="button">
+          <span class="tab-n mono">02</span> .claude/settings.json <span class="tab-dot" id="dot-settings" aria-hidden="true"></span>
+        </button>
+        <button class="tab" role="tab" id="tab-mcp" data-tab="mcp" aria-controls="panel-mcp" aria-selected="false" type="button">
+          <span class="tab-n mono">03</span> .mcp.json <span class="tab-opt">optional</span> <span class="tab-dot" id="dot-mcp" aria-hidden="true"></span>
+        </button>
+        <button class="tab" role="tab" id="tab-hook" data-tab="hook" aria-controls="panel-hook" aria-selected="false" type="button">
+          <span class="tab-n mono">04</span> Hook script <span class="tab-opt">optional</span> <span class="tab-dot" id="dot-hook" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="panel active" id="panel-claude" data-panel="claude" role="tabpanel" aria-labelledby="tab-claude">
+        <div class="panel-head">
+          <div>
+            <p class="panel-title mono">CLAUDE.md <span class="dim">/ AGENTS.md</span></p>
+            <p class="panel-sub small dim">The instruction file. Paste text or drop the file anywhere on this panel.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="btn ghost mono small" type="button" data-pick="claude">Choose file</button>
+            <button class="btn-plain mono small" type="button" data-clear="claude">CLEAR</button>
+          </div>
+        </div>
+        <textarea id="in-claude" class="code-input" spellcheck="false" autocomplete="off" placeholder="# CLAUDE.md&#10;&#10;Paste the project instructions file here, or click Load broken sample."></textarea>
+        <input type="file" id="file-claude" class="sr-only" accept=".md,.txt,text/plain,text/markdown">
+        <p class="panel-foot mono small dim" id="meta-claude">0 chars · 0 lines</p>
+      </div>
+
+      <div class="panel" id="panel-settings" data-panel="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <div class="panel-head">
+          <div>
+            <p class="panel-title mono">.claude/settings.json</p>
+            <p class="panel-sub small dim">Project (or user) settings: permissions, autoMode, sandbox, hooks.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="btn ghost mono small" type="button" data-pick="settings">Choose file</button>
+            <button class="btn-plain mono small" type="button" data-clear="settings">CLEAR</button>
+          </div>
+        </div>
+        <textarea id="in-settings" class="code-input" spellcheck="false" autocomplete="off" placeholder="{&#10;  &quot;permissions&quot;: { &quot;allow&quot;: [], &quot;deny&quot;: [] },&#10;  &quot;hooks&quot;: {}&#10;}"></textarea>
+        <input type="file" id="file-settings" class="sr-only" accept=".json,application/json">
+        <p class="panel-foot mono small dim" id="meta-settings">0 chars · 0 lines</p>
+      </div>
+
+      <div class="panel" id="panel-mcp" data-panel="mcp" role="tabpanel" aria-labelledby="tab-mcp" hidden>
+        <div class="panel-head">
+          <div>
+            <p class="panel-title mono">.mcp.json <span class="dim">(optional)</span></p>
+            <p class="panel-sub small dim">MCP servers. Empty is safe — nothing is exposed.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="btn ghost mono small" type="button" data-pick="mcp">Choose file</button>
+            <button class="btn-plain mono small" type="button" data-clear="mcp">CLEAR</button>
+          </div>
+        </div>
+        <textarea id="in-mcp" class="code-input" spellcheck="false" autocomplete="off" placeholder="{ &quot;mcpServers&quot;: {} }"></textarea>
+        <input type="file" id="file-mcp" class="sr-only" accept=".json,application/json">
+        <p class="panel-foot mono small dim" id="meta-mcp">0 chars · 0 lines</p>
+      </div>
+
+      <div class="panel" id="panel-hook" data-panel="hook" role="tabpanel" aria-labelledby="tab-hook" hidden>
+        <div class="panel-head">
+          <div>
+            <p class="panel-title mono">Hook script <span class="dim">(optional, e.g. on-stop.sh)</span></p>
+            <p class="panel-sub small dim">The script your Stop hook runs. Exit 0 = done, exit 2 = retry.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="btn ghost mono small" type="button" data-pick="hook">Choose file</button>
+            <button class="btn-plain mono small" type="button" data-clear="hook">CLEAR</button>
+          </div>
+        </div>
+        <textarea id="in-hook" class="code-input" spellcheck="false" autocomplete="off" placeholder="#!/usr/bin/env bash&#10;# on-stop.sh"></textarea>
+        <input type="file" id="file-hook" class="sr-only" accept=".sh,.bash,.py,.js,.mjs,.ts,.txt,text/plain">
+        <p class="panel-foot mono small dim" id="meta-hook">0 chars · 0 lines</p>
+      </div>
+
+      <div class="editor-foot">
+        <div class="editor-actions">
+          <button id="run-audit" class="btn" type="button">Run autopsy</button>
+          <button id="clear-all" class="btn ghost" type="button">Clear all</button>
+        </div>
+        <p class="mono dim small editor-note">Nothing is uploaded. The only network call this page can make is the Base RPC when you click Verify payment.</p>
+      </div>
+    </div>
+
+    <div class="colophon">
+      <div>
+        <p class="label">WHAT IT READS</p>
+        <ul class="plain mono small">
+          <li>CLAUDE.md / AGENTS.md — <span class="dim">instructions &amp; noise</span></li>
+          <li>.claude/settings.json — <span class="dim">allow/deny, autoMode, sandbox, Stop hook</span></li>
+          <li>.mcp.json — <span class="dim">pinned versions, env, auto-approve</span></li>
+          <li>Hook script — <span class="dim">exit 0/2 contract, supply-chain patterns</span></li>
+        </ul>
+      </div>
+      <div>
+        <p class="label">WHAT IT NEVER DOES</p>
+        <ul class="plain mono small">
+          <li>No upload, no request with your text</li>
+          <li>No external fonts, trackers or analytics (CSP blocks them)</li>
+          <li>No account, no email</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────────────────────────── report -->
+  <section id="report" hidden>
+
+    <div class="report-head">
+      <div>
+        <p class="label">CASE <span id="case-no" class="mono">SA-0000</span></p>
+        <p class="mono small dim" id="case-meta">—</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn ghost mono small" id="new-intake" type="button">New intake</button>
+        <button class="btn ghost mono small" id="preview-card-btn" type="button">Preview card PNG</button>
+        <button class="btn ghost mono small" id="card-btn" type="button" hidden>Grade card PNG</button>
+        <button class="btn ghost mono small" id="print-btn" type="button">Print</button>
+      </div>
+    </div>
+
+    <!-- verdict -->
+    <div class="verdict" role="group" aria-label="Setup grade">
+      <div class="v-cell grade-cell">
+        <p class="v-k">Setup grade <span class="tag obs">10-POINT</span></p>
+        <div class="grade-line">
+          <span class="grade-letter" id="grade-letter">F</span>
+          <span class="score-num" id="score-num">0</span><span class="score-max mono">/100</span>
+        </div>
+        <div class="score-bar"><i id="score-bar"></i></div>
+        <p class="v-fine mono" id="grade-label">—</p>
+      </div>
+      <div class="v-cell">
+        <p class="v-k">Most urgent</p>
+        <p class="v-cause" id="top-risk-title">—</p>
+        <p class="v-fine mono" id="top-risk-sub">—</p>
+      </div>
+      <div class="v-cell">
+        <p class="v-k">Surface read</p>
+        <p class="v-cause small-cause" id="surface-read">—</p>
+        <p class="v-fine mono" id="surface-read2">—</p>
+      </div>
+    </div>
+
+    <!-- top risks -->
+    <section class="risks-block">
+      <div class="block-head">
+        <p class="label">TOP 3 RISKS <span id="risks-scope" class="dim">· free preview</span></p>
+        <p class="mono small dim" id="risks-note">each card cites the file and line</p>
+      </div>
+      <div id="risks" class="risks"></div>
+      <div id="risks-empty" class="risks-empty" hidden>
+        <p class="mono accent">NO DEDUCTIONS — ALL 10 CHECKS PASSED.</p>
+        <p class="small dim">Nothing to fix in the top three. The full report below is still available if you want every check and the patch bundle.</p>
+      </div>
+    </section>
+
+    <!-- fix now -->
+    <section class="fix-block">
+      <div class="block-head">
+        <p class="label">FIX NOW — 3 LINES TO DELETE OR CHANGE</p>
+        <p class="mono small dim">derived from the riskiest findings</p>
+      </div>
+      <ol id="quick-fixes" class="quick-fixes"></ol>
+      <p id="quick-fixes-empty" class="small dim" hidden>No line-level fixes needed from the free checks.</p>
+    </section>
+
+    <!-- ledger -->
+    <section class="ledger-block">
+      <div class="block-head">
+        <p class="label">10-POINT LEDGER</p>
+        <p class="mono small dim" id="ledger-note">score / max · line evidence</p>
+      </div>
+      <div class="table-wrap">
+        <table class="ledger" id="ledger">
+          <thead>
+            <tr>
+              <th class="c-n">#</th>
+              <th class="c-item">Check</th>
+              <th class="c-status">Status</th>
+              <th class="c-score">Score</th>
+              <th class="c-sum">What was found</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-body"></tbody>
+        </table>
+      </div>
+      <div id="locked-gate" class="gate-inline" hidden>
+        <p class="gate-inline-text">
+          <span class="mono accent">LOCKED</span>
+          The full 10-point report with every line reference, the patch bundle ZIP (merged
+          <span class="mono">settings.patch.json</span>, <span class="mono">on-stop.sh</span>,
+          <span class="mono">check.sh</span>, <span class="mono">CLAUDE.cleaned.md</span>,
+          <span class="mono">REVIEW.md</span>, <span class="mono">CODEOWNERS</span>, CI workflow) and the
+          watermark-free grade card.
+        </p>
+        <button type="button" class="btn" id="unlock-btn">Unlock everything — $5</button>
+      </div>
+    </section>
+
+    <!-- full item details (unlocked) -->
+    <section id="item-details" class="details-block" hidden></section>
+
+    <!-- patch bundle (unlocked) -->
+    <section id="bundle-block" class="bundle-block" hidden>
+      <div class="block-head">
+        <p class="label">YOUR PATCH BUNDLE — .ZIP, 8 FILES</p>
+        <p class="mono small dim">generated in this tab — no CDN</p>
+      </div>
+      <ul id="bundle-list" class="bundle-list"></ul>
+      <div class="bundle-actions">
+        <button type="button" class="btn" id="zip-btn">Download patch bundle (.zip)</button>
+      </div>
+      <p class="fine dim small" id="bundle-note"></p>
+    </section>
+
+    <!-- preview card -->
+    <section class="card-preview-block" id="card-preview-block">
+      <div class="block-head">
+        <p class="label">GRADE CARD PREVIEW</p>
+        <p class="mono small dim" id="card-preview-note">watermarked preview — clean 1600×900 card unlocks with the full report</p>
+      </div>
+      <canvas id="card-preview" class="card-preview" width="640" height="360"></canvas>
+    </section>
+
+    <!-- method -->
+    <section class="method-block">
+      <details open>
+        <summary class="label">METHOD, AND WHAT IS GUESSED</summary>
+        <div class="method-grid">
+          <div>
+            <h3>Deterministic rules, not a model</h3>
+            <ul class="small">
+              <li><b>10 weighted checks, 100 points.</b> Every point comes from a regular expression or JSON check that cites the file and line.</li>
+              <li><b>Rubric.</b> Anthropic, "Rethinking Claude Code best practices" (2026-12-16): remove CLAUDE.md emphasis noise, clean allow rules, block irreversible actions with deny + sandbox, configure autoMode, verify with a Stop hook (<span class="mono">exit 0</span> done / <span class="mono">exit 2</span> retry), and add CI / CODEOWNERS / REVIEW.md.</li>
+              <li><b>2026 config supply-chain reports.</b> Check Point (CVE-2025-59536 / CVE-2026-21852: hooks, <span class="mono">ANTHROPIC_BASE_URL</span>, <span class="mono">enableAllProjectMcpServers</span>), Datadog (dynamic <span class="mono">!</span> context), Snyk ToxicSkills, Shellbits (MCP rug-pull).</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What it does not do</h3>
+            <ul class="small">
+              <li>It cannot see files you did not paste (CI workflow, CODEOWNERS, the rest of the repo). Governance is inferred from CLAUDE.md.</li>
+              <li>It does not call an LLM and does not grade prompt style — only the rules above.</li>
+              <li>It is not a security audit of your code. A score of 100 means the setup follows the checklist, not that the project is bug-free.</li>
+              <li>Secrets: key patterns are detected and masked in this page; nothing is stored or sent. If a key was exposed, rotate it.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="fine mono" id="method-sources">
+          Sources: <a href="https://claude.dev/blog/rethinking-claude-code-best-practices" target="_blank" rel="noopener">Anthropic 2026-12-16</a> ·
+          <a href="https://code.claude.com/docs/en/auto-mode-config" target="_blank" rel="noopener">auto-mode-config</a> ·
+          <a href="https://code.claude.com/docs/en/sandboxing" target="_blank" rel="noopener">sandboxing</a> ·
+          <a href="https://code.claude.com/docs/en/hooks" target="_blank" rel="noopener">hooks</a> ·
+          <a href="https://code.claude.com/docs/en/permissions" target="_blank" rel="noopener">permissions</a> ·
+          <a href="https://research.checkpoint.com/2026/rce-and-api-token-exfiltration-through-claude-code-project-files-cve-2025-59536/" target="_blank" rel="noopener">Check Point CVE-2025-59536 / CVE-2026-21852</a> ·
+          <a href="https://securitylabs.datadoghq.com/articles/malicious-skills-supply-chain-risks-in-coding-agents-with-dynamic-context/" target="_blank" rel="noopener">Datadog</a> ·
+          <a href="https://shellbits.com/research/agent-supply-chain/" target="_blank" rel="noopener">Shellbits</a>
+        </p>
+      </details>
+    </section>
+  </section>
+
+  <!-- ─────────────────────────────────────────────── pay -->
+  <section id="gate" class="gate" hidden>
+    <div class="gate-head">
+      <p class="label">UNLOCK · FULL REPORT + PATCH BUNDLE</p>
+      <button class="btn-plain mono small" id="gate-close" type="button" aria-label="Close">CLOSE ✕</button>
+    </div>
+    <div class="gate-body">
+      <div class="gate-pitch">
+        <p class="gate-price"><span class="mono">$5</span> <span class="dim small">USDC · Base · one time</span></p>
+        <ul class="plain small">
+          <li>All 10 checks with every line reference and the fix</li>
+          <li>Patch bundle ZIP: merged <span class="mono">settings.patch.json</span>, <span class="mono">on-stop.sh</span> (exit 0/2), <span class="mono">check.sh</span>, <span class="mono">CLAUDE.cleaned.md</span>, <span class="mono">REVIEW.md</span>, <span class="mono">CODEOWNERS</span>, <span class="mono">agent-guard.yml</span></li>
+          <li>Watermark-free grade card (PNG, 1600×900)</li>
+          <li>Unlimited audits in this browser. No subscription.</li>
+        </ul>
+        <p class="fine dim small">The payment is checked against Base directly from this page. Nothing about your setup files is sent with it.</p>
+      </div>
+      <div class="gate-pay">
+        <div class="pay-row">
+          <span class="mono small dim">NETWORK</span><span class="mono small">Base</span>
+        </div>
+        <div class="pay-row">
+          <span class="mono small dim">ASSET</span><span class="mono small">USDC (0x8335…2913)</span>
+        </div>
+        <div class="pay-row">
+          <span class="mono small dim">AMOUNT</span><span class="mono small">5.00 USDC</span>
+        </div>
+        <div class="pay-row addr">
+          <span class="mono small dim">TO</span>
+          <span class="mono small addr-val" id="pay-addr">0x7e00EB1D9723593FA9368494F745663a19755216</span>
+        </div>
+        <div class="pay-actions">
+          <button class="btn ghost mono small" id="copy-addr" type="button">Copy address</button>
+          <a class="btn ghost mono small" id="open-wallet" href="#" target="_blank" rel="noopener">Open in wallet</a>
+        </div>
+        <div class="qr-box">
+          <img id="pay-qr" alt="EIP-681 USDC transfer to the report address" width="132" height="132">
+          <p class="fine dim small">Scan with a Base wallet. The code is an EIP-681 transfer of exactly 5 USDC to the address above.</p>
+        </div>
+        <label class="field">
+          <span class="mono small dim">TRANSACTION HASH (after you send)</span>
+          <input id="tx" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="0x…">
+        </label>
+        <button class="btn" id="verify" type="button">Verify payment</button>
+        <p id="pay-status" class="pay-status mono small" role="status"></p>
+      </div>
+    </div>
+    <p class="fine dim small gate-foot">
+      Paid already on another device? Paste the same hash here. The unlock is kept in this browser.
+    </p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span class="mono small dim">AGENT SETUP AUTOPSY · v0.1 · rubric 2026-12-20</span>
+  <span class="mono small foot-links">
+    <a class="mono small foot-link qa" href="https://agentacc12345-web.github.io/quota-autopsy/">Quota Autopsy →</a>
+    <span class="dim"> · </span>
+    <a class="mono small foot-link tt" href="https://agentacc12345-web.github.io/tokentrim/">TokenTrim →</a>
+  </span>
+  <span class="mono small dim">Claude Code · AGENTS.md · local only</span>
+</footer>
+
+<div id="gate-backdrop" class="gate-backdrop" hidden></div>
+<div id="toast" class="toast mono small" hidden></div>
+
+<script src="engine.js"></script>
+<script src="zip.js"></script>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
