@@ -7,10 +7,14 @@
   var USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
   var PRICE_USDC = 5;
   var TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
-  /* CSP connect-src allows this origin only. */
-  var RPC_URLS = ['https://base-rpc.publicnode.com'];
+  /* CSP connect-src allows exactly these three Base RPC endpoints. */
+  var RPC_URLS = ['https://mainnet.base.org', 'https://base.drpc.org', 'https://1rpc.io/base'];
   var LS_THEME = 'saa.theme.v1';
   var LS_UNLOCK = 'saa.unlock.v1';
+  var LS_USED_TX = 'agentacc.used_tx.v1';
+  var PRODUCT_ID = 'setup-autopsy';
+  var NOT_FOUND_MSG = 'Transaction not found on Base. Check that you pasted the full tx hash from Base (not Ethereum mainnet or another network), or wait a moment if it is still confirming.';
+  var RPC_FAIL_MSG = 'Could not reach Base RPC from this page. Your payment is unaffected — retry, or verify later with the same hash.';
 
   var FIELDS = ['claude', 'settings', 'mcp', 'hook'];
   var BUNDLE_DESC = {
@@ -585,8 +589,36 @@
     var a = $('open-wallet');
     var url = location.href.split('#')[0].split('?')[0];
     a.href = 'https://go.cb-w.com/dapp?cb_url=' + encodeURIComponent(url);
+    var e = $('pay-eip681');
+    if (e) e.href = 'ethereum:' + USDC_CONTRACT + '@8453/transfer?address=' + USDC_ADDR + '&uint256=' + (PRICE_USDC * 1e6);
     $('pay-qr').src = 'qr.svg';
   })();
+
+  /* shared across every product on this origin — one tx hash unlocks one product */
+  function readUsedTx() {
+    try {
+      var raw = localStorage.getItem(LS_USED_TX);
+      var map = raw ? JSON.parse(raw) : {};
+      return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+    } catch (e) { return {}; }
+  }
+  function writeUsedTx(map) { try { localStorage.setItem(LS_USED_TX, JSON.stringify(map)); } catch (e) {} }
+  function otherProductFor(hash) {
+    var rec = readUsedTx()[String(hash || '').toLowerCase()];
+    if (rec && rec.product && rec.product !== PRODUCT_ID) return rec.product;
+    return null;
+  }
+  function recordUsedTx(hash) {
+    var h = String(hash || '').toLowerCase();
+    var map = readUsedTx();
+    if (map[h] && map[h].product && map[h].product !== PRODUCT_ID) return map[h].product;
+    map[h] = { product: PRODUCT_ID, unlockedAt: new Date().toISOString() };
+    writeUsedTx(map);
+    return null;
+  }
+  function alreadyUsedText(other) {
+    return 'This transaction hash was already used to unlock ' + other + ' in this browser. Each product requires its own payment.';
+  }
 
   function pad32(hex) { return hex.toLowerCase().replace(/^0x/, '').padStart(64, '0'); }
   function rpcOne(url, method, params) {
@@ -597,6 +629,7 @@
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: method, params: params || [] }),
       signal: ctrl ? ctrl.signal : undefined
     }).then(function (r) {
+      if (r.status === 403) throw new Error('http-403');
       if (!r.ok) throw new Error('http-' + r.status);
       return r.json();
     }).then(function (j) {
@@ -605,19 +638,32 @@
     }).then(function (res) { if (timer) clearTimeout(timer); return res; },
             function (err) { if (timer) clearTimeout(timer); throw err; });
   }
+  /* Returns { result } on a response, { archived: true } when every endpoint that
+     answered was archive-gated (HTTP 403), rejects only when no RPC answered at all. */
   function rpc(method, params) {
-    var i = 0;
+    var i = 0, saw403 = false, lastErr = null;
     function attempt() {
-      if (i >= RPC_URLS.length) return Promise.reject(new Error('all-rpc-failed'));
-      return rpcOne(RPC_URLS[i++], method, params).catch(attempt);
+      if (i >= RPC_URLS.length) {
+        if (saw403) return Promise.resolve({ archived: true });
+        var e = new Error('all-rpc-failed'); e.last = lastErr;
+        return Promise.reject(e);
+      }
+      return rpcOne(RPC_URLS[i++], method, params).then(function (res) {
+        return { result: res };
+      }, function (err) {
+        if (err && err.message === 'http-403') saw403 = true; else lastErr = err;
+        return attempt();
+      });
     }
     return attempt();
   }
 
   function verifyTransfer(txHash) {
     var want = BigInt(Math.round(PRICE_USDC * 1e6));
-    return rpc('eth_getTransactionReceipt', [txHash]).then(function (rc) {
-      if (!rc) return { state: 'pending' };
+    return rpc('eth_getTransactionReceipt', [txHash]).then(function (out) {
+      if (out.archived) return { state: 'notfound' };
+      var rc = out.result;
+      if (!rc) return { state: 'notfound' };
       if (rc.status !== '0x1') return { state: 'reverted' };
       var to = pad32(USDC_ADDR), contract = USDC_CONTRACT.toLowerCase();
       var total = BigInt(0), hits = 0;
@@ -645,19 +691,24 @@
     var raw = ($('tx').value || '').trim();
     if (!raw) return setPayStatus('err', 'Paste the transaction hash from your wallet.');
     if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) return setPayStatus('err', 'That is not a transaction hash (0x + 64 hex).');
+    var other = otherProductFor(raw);
+    if (other) return setPayStatus('err', alreadyUsedText(other));
     var btn = $('verify');
     btn.disabled = true;
     setPayStatus('', 'Checking Base…');
     verifyTransfer(raw).then(function (res) {
       btn.disabled = false;
-      if (res.state === 'pending') return setPayStatus('', 'No receipt yet — still confirming. Try again in a few seconds.');
+      if (res.state === 'notfound') return setPayStatus('err', NOT_FOUND_MSG);
       if (res.state === 'reverted') return setPayStatus('err', 'That transaction reverted on-chain. No USDC moved; nothing was charged.');
       if (res.state === 'short') {
         return setPayStatus('err', 'No USDC transfer of 5 or more to the report address in that transaction' +
           (res.hits ? ' (' + res.amount + ' USDC found)' : '') + '.');
       }
+      var other2 = otherProductFor(raw);
+      if (other2) return setPayStatus('err', alreadyUsedText(other2));
       var rec = { hash: raw, amount: res.amount, block: res.block, ts: Date.now(), from: res.from };
       saveUnlock(rec);
+      recordUsedTx(raw);
       state.unlocked = rec;
       setPayStatus('ok', 'Verified — ' + res.amount + ' USDC at block ' + res.block + '. Full report unlocked.');
       setTimeout(function () {
@@ -667,7 +718,7 @@
       }, 900);
     }).catch(function (err) {
       btn.disabled = false;
-      setPayStatus('err', 'Could not reach the Base RPC from this page. Your payment is unaffected — retry, or verify later with the same hash. (' + String(err && err.message || err).slice(0, 60) + ')');
+      setPayStatus('err', RPC_FAIL_MSG);
     });
   });
 
@@ -678,8 +729,9 @@
     return buildCard(W || 1600, H || 900, o);
   };
   window.__mockUnlock = function () {
-    var rec = { hash: '0x' + 'ab'.repeat(32), amount: 5, block: 1, ts: Date.now(), from: '0xmock' };
-    saveUnlock(rec); state.unlocked = rec; render();
+    var hash = '0x' + 'ab'.repeat(32);
+    var rec = { hash: hash, amount: 5, block: 1, ts: Date.now(), from: '0xmock' };
+    saveUnlock(rec); recordUsedTx(hash); state.unlocked = rec; render();
   };
   window.__getBundleFiles = function () {
     return window.SetupAutopsy.buildPatchFiles(getInput(), state.report);
@@ -688,4 +740,8 @@
 
   /* boot */
   state.unlocked = loadUnlock();
+  if (state.unlocked && state.unlocked.hash) {
+    var bootHash = String(state.unlocked.hash).toLowerCase();
+    if (!readUsedTx()[bootHash]) recordUsedTx(bootHash);
+  }
 })();

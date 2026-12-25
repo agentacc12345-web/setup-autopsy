@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src https://base-rpc.publicnode.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src https://mainnet.base.org https://base.drpc.org https://1rpc.io/base; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Agent Setup Autopsy — 10-point Claude Code setup grade + hardening patch bundle</title>
 <meta name="description" content="Paste CLAUDE.md, .claude/settings.json, .mcp.json and hook scripts. Get a 0–100 setup grade (A–F) against Anthropic's 2026-12-16 best-practice reset and a drop-in hardening patch bundle. Runs in this tab — nothing is uploaded.">
@@ -375,13 +375,15 @@
           <span class="mono small addr-val" id="pay-addr">0x7e00EB1D9723593FA9368494F745663a19755216</span>
         </div>
         <div class="pay-actions">
+          <a class="btn mono small" id="pay-eip681" href="ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453/transfer?address=0x7e00EB1D9723593FA9368494F745663a19755216&amp;uint256=5000000">Pay 5 USDC with wallet (EIP-681)</a>
           <button class="btn ghost mono small" id="copy-addr" type="button">Copy address</button>
-          <a class="btn ghost mono small" id="open-wallet" href="#" target="_blank" rel="noopener">Open in wallet</a>
+          <a class="btn ghost mono small" id="open-wallet" href="#" target="_blank" rel="noopener">Open in Coinbase Wallet</a>
         </div>
         <div class="qr-box">
           <img id="pay-qr" alt="EIP-681 USDC transfer to the report address" width="132" height="132">
           <p class="fine dim small">Scan with a Base wallet. The code is an EIP-681 transfer of exactly 5 USDC to the address above.</p>
         </div>
+        <p class="fine dim small gas-note">Base only · keep small ETH for gas</p>
         <label class="field">
           <span class="mono small dim">TRANSACTION HASH (after you send)</span>
           <input id="tx" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="0x…">
@@ -390,9 +392,11 @@
         <p id="pay-status" class="pay-status mono small" role="status"></p>
       </div>
     </div>
-    <p class="fine dim small gate-foot">
-      Paid already on another device? Paste the same hash here. The unlock is kept in this browser.
-    </p>
+    <div class="fine dim small gate-foot">
+      <p>Paid already on another device? Paste the same hash here. The unlock is kept in this browser.</p>
+      <p>Unlocks are stored in this browser. Clearing site data removes them; keep your tx hash.</p>
+      <p>Payment issue or refund? <a class="foot-link" href="https://github.com/agentacc12345-web/setup-autopsy/issues" target="_blank" rel="noopener">Open an issue on GitHub</a> · <a class="foot-link" href="https://x.com/agentacc12345we" target="_blank" rel="noopener">@agentacc12345we</a></p>
+    </div>
   </section>
 
 </main>
