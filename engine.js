@@ -198,14 +198,16 @@
       line: line || 0, snippet: maskSecrets(snippet || ''), fix: fix || ''
     };
   }
-  function makeItem(def, score, findings, summary) {
+  function makeItem(def, score, findings, summary, extra) {
     score = Math.max(0, Math.min(def.max, Math.round(score)));
-    return {
+    var item = {
       id: def.id, n: def.n, title: def.title, short: def.short,
       max: def.max, score: score, lost: def.max - score,
       findings: findings || [], summary: summary || '',
       evidence: def.evidence, url: def.url
     };
+    if (extra) Object.keys(extra).forEach(function (k) { item[k] = extra[k]; });
+    return item;
   }
   function gradeFor(score) {
     var s = Number(score) || 0;
@@ -214,6 +216,22 @@
     if (s >= 70) return { letter: 'C', label: 'Needs work' };
     if (s >= 60) return { letter: 'D', label: 'Risky' };
     return { letter: 'F', label: 'Critical exposure' };
+  }
+  function gradeRank(letter) {
+    return { A: 4, B: 3, C: 2, D: 1, F: 0 }[letter] || 0;
+  }
+  /* Any check row at 0 points caps the letter grade at C, whatever the total adds up to. */
+  var ZERO_ROW_GRADE_CAP = 'C';
+  function itemStatus(it) {
+    var ticks = it.ticks || [];
+    if (ticks.length) {
+      var hasFail = ticks.some(function (t) { return t.state === 'fail'; });
+      var hasUnknown = ticks.some(function (t) { return t.state === 'unknown'; });
+      if (!hasFail && hasUnknown) return 'UNKNOWN';
+    }
+    if (it.score === it.max) return 'PASS';
+    if (it.score === 0) return 'FAIL';
+    return 'PARTIAL';
   }
   function missingSettings(what) {
     return F('high', 'No .claude/settings.json supplied',
@@ -507,17 +525,55 @@
   }
 
   /* ─────────────────────────────────────────────── item 5: sandbox */
+  var SANDBOX_TICK_DEFS = [
+    { key: 'enabled', label: 'enabled' },
+    { key: 'fail-closed', label: 'fail-closed' },
+    { key: 'scoped', label: 'scoped' }
+  ];
+  function unknownSandboxTicks() {
+    return SANDBOX_TICK_DEFS.map(function (t) {
+      return { key: t.key, label: t.label, state: 'unknown', detail: 'settings file missing or not valid JSON — cannot verify statically' };
+    });
+  }
+  function judgeSandboxTicks(sb) {
+    if (!sb || typeof sb !== 'object' || Array.isArray(sb)) {
+      return SANDBOX_TICK_DEFS.map(function (t) {
+        return { key: t.key, label: t.label, state: 'fail', detail: 'no sandbox block in the pasted settings file' };
+      });
+    }
+    var fs = sb.filesystem, net = sb.network;
+    var fsScoped = !!(fs && typeof fs === 'object' && !Array.isArray(fs) &&
+      ((Array.isArray(fs.denyRead) && fs.denyRead.length) || (Array.isArray(fs.allowWrite) && fs.allowWrite.length)));
+    var netScoped = !!(net && typeof net === 'object' && !Array.isArray(net) &&
+      ((Array.isArray(net.allowedDomains) && net.allowedDomains.length) || (Array.isArray(net.allow) && net.allow.length)));
+    var weak = sb.enableWeakerNetworkIsolation === true || sb.enableWeakerNestedSandbox === true ||
+      (fs && fs.disabled === true) ||
+      (Array.isArray(sb.excludedCommands) && sb.excludedCommands.some(function (x) { return String(x).trim() === '*' || String(x).trim() === 'Bash(*)'; }));
+    var fc = sb.failIfUnavailable;
+    return [
+      { key: 'enabled', label: 'enabled', state: sb.enabled === true ? 'pass' : 'fail',
+        detail: sb.enabled === true ? 'sandbox.enabled: true' : (sb.enabled === false ? 'sandbox.enabled: false' : 'sandbox.enabled is not set') },
+      { key: 'fail-closed', label: 'fail-closed', state: fc === true ? 'pass' : 'fail',
+        detail: fc === true ? 'failIfUnavailable: true' : (fc === false ? 'failIfUnavailable: false' : 'failIfUnavailable is not set') },
+      { key: 'scoped', label: 'scoped', state: (fsScoped && netScoped && !weak) ? 'pass' : 'fail',
+        detail: 'filesystem scope ' + (fsScoped ? 'yes' : 'no') + ' · network allow-list ' + (netScoped ? 'yes' : 'no') + ' · weakened flags ' + (weak ? 'yes' : 'no') }
+    ];
+  }
   function item5(input, ctx) {
     var def = DEFS[4], max = def.max;
-    if (ctx.settingsError) return makeItem(def, 0, [F('high', '.claude/settings.json is not valid JSON', ctx.settingsError, '.claude/settings.json', ctx.settingsErrorLine || 1, '', 'Fix the JSON syntax and re-run.')], 'invalid JSON');
-    if (!ctx.settings) return makeItem(def, 0, [missingSettings('sandbox')], 'missing');
+    if (ctx.settingsError) return makeItem(def, 0, [F('high', '.claude/settings.json is not valid JSON', ctx.settingsError, '.claude/settings.json', ctx.settingsErrorLine || 1, '', 'Fix the JSON syntax and re-run.')], 'invalid JSON', { ticks: unknownSandboxTicks() });
+    if (!ctx.settings) return makeItem(def, 0, [missingSettings('sandbox')], 'missing', { ticks: unknownSandboxTicks() });
     var s = ctx.settings, raw = input.settings || '';
     var sb = s.sandbox;
-    if (!sb || typeof sb !== 'object' || Array.isArray(sb) || sb.enabled !== true) {
+    var ticks = judgeSandboxTicks(sb);
+    var hasSb = sb && typeof sb === 'object' && !Array.isArray(sb);
+    if (!hasSb || sb.enabled !== true) {
+      var offMissing = ticks.filter(function (t) { return t.state !== 'pass'; }).map(function (t) { return t.label; }).join(', ');
       return makeItem(def, 0, [F('high', 'Sandbox is not enabled',
         'Every allowed Bash command runs with your full user account: filesystem, network and credentials. Anthropic\'s 2026-12-16 guide tells long-running sessions to use the sandbox.',
         '.claude/settings.json', locate(raw, '"sandbox"').line, locate(raw, '"sandbox"').snippet,
-        'Set "sandbox": { "enabled": true, "failIfUnavailable": true, "filesystem": { "denyRead": [...] }, "network": { "allowedDomains": [...] } }. On Linux/WSL2 install bubblewrap and socat.')], 'No sandbox');
+        'Set "sandbox": { "enabled": true, "failIfUnavailable": true, "filesystem": { "denyRead": [...] }, "network": { "allowedDomains": [...] } }. On Linux/WSL2 install bubblewrap and socat.')],
+        'No sandbox — missing: ' + offMissing, { ticks: ticks });
     }
     var findings = [], score = 0;
     score += 3;
@@ -543,7 +599,10 @@
       'enableWeakerNetworkIsolation / enableWeakerNestedSandbox / filesystem.disabled / excludedCommands ["*"] switches parts of the isolation off.',
       '.claude/settings.json', locate(raw, 'enableWeaker').line || locate(raw, 'excludedCommands').line || locSb.line, '', 'Remove the weakened flag and exclude only the specific commands that truly cannot run sandboxed.'));
     if (!findings.length) findings.push(F('pass', 'Sandbox enabled and scoped', 'enabled + failIfUnavailable + filesystem scope + network domain list.', '.claude/settings.json', locSb.line, '', ''));
-    return makeItem(def, score, findings, score === max ? 'Sandbox enabled, fail-closed, scoped' : 'Sandbox partially configured (' + score + '/' + max + ')');
+    var missing = ticks.filter(function (t) { return t.state !== 'pass'; }).map(function (t) { return t.label; });
+    var summary = missing.length ? ('Sandbox partial (' + score + '/' + max + ') — missing: ' + missing.join(', '))
+      : 'Sandbox enabled, fail-closed, scoped';
+    return makeItem(def, score, findings, summary, { ticks: ticks });
   }
 
   /* ─────────────────────────────────────────────── item 6: Stop hook */
@@ -868,8 +927,21 @@
       item1(input, ctx), item2(input, ctx), item3(input, ctx), item4(input, ctx), item5(input, ctx),
       item6(input, ctx), item7(input, ctx), item8(input, ctx), item9(input, ctx), item10(input, ctx)
     ];
+    items.forEach(function (it) { it.status = itemStatus(it); });
     var score = items.reduce(function (a, it) { return a + it.score; }, 0);
-    var g = gradeFor(score);
+    var rawGrade = gradeFor(score);
+    var zeroItems = items.filter(function (it) { return it.score === 0; });
+    var gradeCapped = !!(zeroItems.length && gradeRank(rawGrade.letter) > gradeRank(ZERO_ROW_GRADE_CAP));
+    var g = gradeCapped ? gradeFor(70) : rawGrade;
+    var zeroNames = zeroItems.map(function (it) { return it.title; });
+    var listedZeroNames = zeroNames.slice(0, 3).join(', ') + (zeroNames.length > 3 ? ' (+' + (zeroNames.length - 3) + ' more)' : '');
+    var criticalWarning = null;
+    if (zeroItems.length) {
+      var zeroWord = (zeroItems.length > 1 ? 'checks' : 'check') + ' at 0: ' + listedZeroNames;
+      criticalWarning = gradeCapped
+        ? 'Capped at ' + ZERO_ROW_GRADE_CAP + ' (was ' + rawGrade.letter + ') — critical ' + zeroWord
+        : 'Critical gap — ' + zeroWord;
+    }
     var ranked = items.slice().sort(function (a, b) { return (b.lost - a.lost) || (a.n - b.n); });
     var risks = ranked.filter(function (it) { return it.lost > 0; }).slice(0, 3).map(function (it) { return it.id; });
     var quickFixes = [];
@@ -894,6 +966,11 @@
       score: score,
       grade: g.letter,
       gradeLabel: g.label,
+      rawGrade: rawGrade.letter,
+      rawGradeLabel: rawGrade.label,
+      gradeCapped: gradeCapped,
+      gradeCappedBy: zeroItems.map(function (it) { return { id: it.id, title: it.title, short: it.short, score: it.score, max: it.max }; }),
+      criticalWarning: criticalWarning,
       items: items,
       ranked: ranked.map(function (it) { return it.id; }),
       risks: risks,
@@ -1298,6 +1375,10 @@
     L.push('```');
     L.push('');
     L.push('Case **' + report.caseNo + '** · graded **' + report.score + '/100 (' + report.grade + ')** on 2026-12-20 · rubric: Anthropic "Rethinking Claude Code best practices" (2026-12-16) + 2026 config supply-chain advisories.');
+    if (report.gradeCapped) {
+      L.push('');
+      L.push('> **Grade capped at ' + report.grade + '** — a check is at 0 points: ' + report.gradeCappedBy.map(function (x) { return x.title; }).join(', ') + '. The raw total reads ' + report.score + '/100 (' + report.rawGrade + '), but a 0-point row caps the letter until it is fixed.');
+    }
     L.push('');
     L.push('## What is in this bundle (8 files)');
     L.push('');
@@ -1316,6 +1397,7 @@
     L.push('');
     L.push('1. **Settings — merge, do not blind-copy.** Read `.claude/settings.patch.json`, then merge its `permissions`, `autoMode`, `sandbox` and `hooks.Stop` blocks into your `.claude/settings.json` (keep any other keys you already have). If you are happy with the whole file, copy it over after the backup above.');
     L.push('   - **autoMode scope:** Claude Code reads `autoMode` only from `~/.claude/settings.json` (user scope) or managed settings — copy that block there too. The project `.claude/settings.json` copy is ignored for autoMode.');
+    L.push('   - **Array keys merge across scopes:** settings precedence is managed → command line → project local → shared project → user per key, but allow lists and other array keys are unioned across scopes, not replaced — check both `~/.claude/settings.json` and `.claude/settings.json` after applying (`permissions.allow` lives in both).');
     L.push('   - **Secrets:** any plaintext key found during the audit was removed/masked here. Rotate it and put it in your shell environment instead.');
     L.push('2. **Scripts.** Copy `scripts/on-stop.sh` and `scripts/check.sh` into your repo and keep them executable:');
     L.push('   ```bash');

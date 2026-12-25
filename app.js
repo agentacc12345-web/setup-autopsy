@@ -228,6 +228,22 @@
     return null;
   }
   function isRealFinding(f) { return f.sev !== 'pass' && f.sev !== 'info'; }
+  function tickSymbol(state) { return state === 'pass' ? '✓' : (state === 'fail' ? '✗' : '?'); }
+  function ticksHtml(it) {
+    if (!it || !it.ticks || !it.ticks.length) return '';
+    var out = '<span class="ticks" aria-label="sandbox checks">';
+    it.ticks.forEach(function (t) {
+      out += '<span class="tick tick-' + esc(t.state) + '" data-tick="' + esc(t.key) + '" data-state="' + esc(t.state) + '" title="' + esc(t.label + ': ' + t.state + (t.detail ? ' — ' + t.detail : '')) + '">' +
+        esc(t.label) + ' ' + tickSymbol(t.state) + '</span>';
+    });
+    return out + '</span>';
+  }
+  function tickDetailsHtml(it) {
+    if (!it || !it.ticks || !it.ticks.length) return '';
+    return '<p class="tick-details mono small dim">' + it.ticks.map(function (t) {
+      return esc(t.label) + ': ' + esc(t.state) + (t.detail ? ' — ' + esc(t.detail) : '');
+    }).join(' · ') + '</p>';
+  }
 
   function riskCardHtml(it, rank) {
     var first = null;
@@ -247,6 +263,7 @@
         '<span class="risk-lost mono">−' + it.lost + ' pts · ' + it.score + '/' + it.max + '</span>' +
       '</div>' +
       '<p class="risk-impact">' + esc(first ? first.impact : it.summary) + '</p>' +
+      (it.ticks ? '<div class="tick-row">' + ticksHtml(it) + '</div>' : '') +
       (ev ? '<div class="risk-evidence">' + ev + '</div>' : '') +
       (first && first.fix ? '<p class="risk-fix"><b>FIX</b>' + esc(first.fix) + '</p>' : '') +
       '<p class="risk-basis">BASIS: ' + esc(it.evidence) + ' — <a href="' + esc(it.url) + '" target="_blank" rel="noopener">official source</a></p>' +
@@ -273,7 +290,7 @@
     return '<article class="item-detail" id="detail-' + esc(it.id) + '" data-item="' + esc(it.id) + '">' +
       '<div class="detail-head"><h3 class="detail-title">' + pad2(it.n) + '. ' + esc(it.title) + '</h3>' +
       '<span class="detail-score mono"><b>' + it.score + '</b>/' + it.max + '</span></div>' +
-      '<p class="detail-summary">' + esc(it.summary) + '</p>' + fhtml +
+      '<p class="detail-summary">' + esc(it.summary) + '</p>' + (it.ticks ? '<div class="tick-row">' + ticksHtml(it) + '</div>' + tickDetailsHtml(it) : '') + fhtml +
       '<p class="basis">BASIS: ' + esc(it.evidence) + ' — <a href="' + esc(it.url) + '" target="_blank" rel="noopener">source</a></p>' +
       '</article>';
   }
@@ -291,10 +308,15 @@
     $('score-num').textContent = String(rep.score);
     $('grade-letter').textContent = rep.grade;
     $('grade-letter').className = 'grade-letter ' + ((rep.grade === 'A' || rep.grade === 'B') ? 'is-ok' : 'is-bad');
-    $('grade-label').textContent = rep.gradeLabel + ' · 10-point setup audit';
+    $('grade-label').textContent = rep.gradeLabel + ' · 10-point setup audit' + (rep.gradeCapped ? ' · uncapped ' + rep.rawGrade + ' (' + rep.score + '/100)' : '');
+    var gw = $('gap-warning');
+    if (gw) {
+      if (rep.criticalWarning) { gw.textContent = rep.criticalWarning; gw.hidden = false; }
+      else { gw.textContent = ''; gw.hidden = true; }
+    }
     var bar = $('score-bar');
     bar.style.width = Math.max(0, Math.min(100, rep.score)) + '%';
-    bar.className = (rep.score >= 90) ? 'is-ok' : '';
+    bar.className = (rep.score >= 90 && !rep.gradeCapped) ? 'is-ok' : '';
 
     var riskItems = rep.risks.map(function (id) { return itemById(rep, id); }).filter(Boolean);
     var top = riskItems[0] || null;
@@ -335,13 +357,14 @@
     rep.items.forEach(function (it) {
       var inRisks = rep.risks.indexOf(it.id) !== -1;
       var locked = !unlocked && it.lost > 0 && !inRisks;
-      var status = it.score === it.max ? 'PASS' : (it.score === 0 ? 'FAIL' : 'WARN');
-      var scls = status === 'PASS' ? 'st-pass' : (status === 'FAIL' ? 'st-fail' : 'st-warn');
-      rows += '<tr class="row' + (locked ? ' locked' : '') + '" data-item="' + esc(it.id) + '" data-locked="' + (locked ? '1' : '0') + '">' +
+      var status = it.status || (it.score === it.max ? 'PASS' : (it.score === 0 ? 'FAIL' : 'PARTIAL'));
+      var scls = 'st-' + status.toLowerCase();
+      rows += '<tr class="row' + (locked ? ' locked' : '') + '" data-item="' + esc(it.id) + '" data-locked="' + (locked ? '1' : '0') + '" data-status="' + esc(status) + '">' +
         '<td class="c-n">' + pad2(it.n) + '</td>' +
         '<td class="c-item">' + esc(it.title) + (locked ? '<span class="lock">LOCKED</span>' : '') + '</td>' +
         '<td class="c-status ' + scls + '">' + status + '</td>' +
-        '<td class="c-score">' + (locked ? '—' : it.score + '/' + it.max) + '</td>' +
+        '<td class="c-score"><span class="score-val">' + (locked ? '—' : it.score + '/' + it.max) + '</span>' +
+          (locked || !it.ticks ? '' : ticksHtml(it)) + '</td>' +
         '<td class="c-sum">' + (locked ? 'Unlock to see the finding and the fix.' : esc(it.summary)) + '</td>' +
         '</tr>';
     });
@@ -381,7 +404,7 @@
           '<span class="bundle-desc">' + esc(BUNDLE_DESC[f.path] || '') + ' <span class="dim mono">(' + f.content.length.toLocaleString() + ' chars)</span></span></li>';
       });
       $('bundle-list').innerHTML = list;
-      $('bundle-note').textContent = 'Merge .claude/settings.patch.json into your settings.json after backing it up (README-APPLY.md starts with the cp backup commands and a diff check). autoMode is read only from ~/.claude/settings.json — copy that block there too.';
+      $('bundle-note').textContent = 'Merge .claude/settings.patch.json into your settings.json after backing it up (README-APPLY.md starts with the cp backup commands and a diff check). autoMode is read only from ~/.claude/settings.json — copy that block there too. Allow lists and other array keys are unioned across scopes, not replaced — check both user and project files.';
       bundle.hidden = false;
     } else {
       $('bundle-list').innerHTML = '';
@@ -450,6 +473,11 @@
     x.fillStyle = dim;
     x.font = Math.round(14 * S) + 'px ' + mono;
     x.fillText('Anthropic 2026-12-16 best-practice reset + 2026 config supply-chain CVEs', M, gy + Math.round(90 * S));
+    if (rep.criticalWarning) {
+      x.fillStyle = accent; x.font = '600 ' + Math.round(19 * S) + 'px ' + mono;
+      var cw = rep.criticalWarning.length > 78 ? rep.criticalWarning.slice(0, 75) + '…' : rep.criticalWarning;
+      x.fillText(cw, M, gy + Math.round(126 * S));
+    }
 
     /* 10-point ledger bars */
     var bx = Math.round(790 * S), by = Math.round(170 * S), bw = Math.round(740 * S);

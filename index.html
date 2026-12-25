@@ -113,6 +113,7 @@
           <div>
             <p class="panel-title mono">.claude/settings.json</p>
             <p class="panel-sub small dim">Project (or user) settings: permissions, autoMode, sandbox, hooks.</p>
+            <p class="panel-sub small dim">Scope merge: project settings override user settings per key, but allow lists and other array keys are unioned across scopes, not replaced — check both user and project files.</p>
           </div>
           <div class="panel-actions">
             <button class="btn ghost mono small" type="button" data-pick="settings">Choose file</button>
@@ -212,6 +213,7 @@
         </div>
         <div class="score-bar"><i id="score-bar"></i></div>
         <p class="v-fine mono" id="grade-label">—</p>
+        <p class="gap-warning mono" id="gap-warning" role="alert" hidden></p>
       </div>
       <div class="v-cell">
         <p class="v-k">Most urgent</p>
@@ -252,7 +254,7 @@
     <section class="ledger-block">
       <div class="block-head">
         <p class="label">10-POINT LEDGER</p>
-        <p class="mono small dim" id="ledger-note">score / max · line evidence</p>
+        <p class="mono small dim" id="ledger-note">score / max · pass/fail · line evidence</p>
       </div>
       <div class="table-wrap">
         <table class="ledger" id="ledger">
@@ -260,7 +262,7 @@
             <tr>
               <th class="c-n">#</th>
               <th class="c-item">Check</th>
-              <th class="c-status">Status</th>
+              <th class="c-status">Pass/Fail</th>
               <th class="c-score">Score</th>
               <th class="c-sum">What was found</th>
             </tr>
@@ -294,7 +296,7 @@
       <div class="bundle-actions">
         <button type="button" class="btn" id="zip-btn">Download patch bundle (.zip)</button>
       </div>
-      <p class="fine dim small" id="bundle-note"></p>
+      <p class="fine dim small" id="bundle-note">Merge .claude/settings.patch.json into your settings.json after backing it up. Allow lists and other array keys are unioned across scopes, not replaced — check both user and project files.</p>
     </section>
 
     <!-- preview card -->
@@ -323,6 +325,7 @@
             <h3>What it does not do</h3>
             <ul class="small">
               <li>It cannot see files you did not paste (CI workflow, CODEOWNERS, the rest of the repo). Governance is inferred from CLAUDE.md.</li>
+              <li><b>Scope merge caveat:</b> settings precedence is managed → command line → project local → shared project → user (per key), but <b>allow lists and other array keys are unioned across scopes, not replaced — check both user and project files</b>. The grade only counts the one settings file you paste.</li>
               <li>It does not call an LLM and does not grade prompt style — only the rules above.</li>
               <li>It is not a security audit of your code. A score of 100 means the setup follows the checklist, not that the project is bug-free.</li>
               <li>Secrets: key patterns are detected and masked in this page; nothing is stored or sent. If a key was exposed, rotate it.</li>
