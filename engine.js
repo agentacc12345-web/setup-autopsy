@@ -935,6 +935,11 @@
     var g = gradeCapped ? gradeFor(70) : rawGrade;
     var zeroNames = zeroItems.map(function (it) { return it.title; });
     var listedZeroNames = zeroNames.slice(0, 3).join(', ') + (zeroNames.length > 3 ? ' (+' + (zeroNames.length - 3) + ' more)' : '');
+    /* Verdict-line phrase when the cap is active: the capping row's short name and score,
+       e.g. "capped at C: sandbox 0/8" (multiple rows: "capped at C: autoMode 0/10, sandbox 0/8"). */
+    var zeroShortScores = zeroItems.map(function (it) { return it.short + ' ' + it.score + '/' + it.max; });
+    var listedCapRows = zeroShortScores.slice(0, 3).join(', ') + (zeroShortScores.length > 3 ? ' (+' + (zeroShortScores.length - 3) + ' more)' : '');
+    var capLabel = gradeCapped ? 'capped at ' + ZERO_ROW_GRADE_CAP + ': ' + listedCapRows : null;
     var criticalWarning = null;
     if (zeroItems.length) {
       var zeroWord = (zeroItems.length > 1 ? 'checks' : 'check') + ' at 0: ' + listedZeroNames;
@@ -969,6 +974,7 @@
       rawGrade: rawGrade.letter,
       rawGradeLabel: rawGrade.label,
       gradeCapped: gradeCapped,
+      capLabel: capLabel,
       gradeCappedBy: zeroItems.map(function (it) { return { id: it.id, title: it.title, short: it.short, score: it.score, max: it.max }; }),
       criticalWarning: criticalWarning,
       items: items,
@@ -1377,7 +1383,7 @@
     L.push('Case **' + report.caseNo + '** · graded **' + report.score + '/100 (' + report.grade + ')** on 2026-12-20 · rubric: Anthropic "Rethinking Claude Code best practices" (2026-12-16) + 2026 config supply-chain advisories.');
     if (report.gradeCapped) {
       L.push('');
-      L.push('> **Grade capped at ' + report.grade + '** — a check is at 0 points: ' + report.gradeCappedBy.map(function (x) { return x.title; }).join(', ') + '. The raw total reads ' + report.score + '/100 (' + report.rawGrade + '), but a 0-point row caps the letter until it is fixed.');
+      L.push('> **Grade capped at ' + report.grade + '** — a check is at 0 points: ' + report.gradeCappedBy.map(function (x) { return x.short + ' ' + x.score + '/' + x.max + ' (' + x.title + ')'; }).join(', ') + '. The raw total reads ' + report.score + '/100 (' + report.rawGrade + '), but a 0-point row caps the letter until it is fixed.');
     }
     L.push('');
     L.push('## What is in this bundle (8 files)');

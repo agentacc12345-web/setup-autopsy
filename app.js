@@ -39,6 +39,19 @@
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
+  /* Verdict line under the grade: when a 0-point row caps the grade, name it inline
+     ("capped at C: sandbox 0/8"); uncapped grades stay a plain label. */
+  function capRowText(rep) {
+    if (rep.capLabel) return rep.capLabel;
+    return 'capped at ' + rep.grade + ': ' + (rep.gradeCappedBy || []).map(function (x) { return x.short + ' ' + x.score + '/' + x.max; }).join(', ');
+  }
+  function verdictLine(rep) {
+    return rep.gradeLabel + ' · 10-point setup audit' + (rep.gradeCapped ? ' · ' + capRowText(rep) + ' · uncapped ' + rep.rawGrade + ' (' + rep.score + '/100)' : '');
+  }
+  function cardVerdictLine(rep) {
+    return rep.gradeLabel + ' — 10-point Claude Code setup audit' + (rep.gradeCapped ? ' — ' + capRowText(rep) : '');
+  }
+
   function toast(msg) {
     var t = $('toast');
     t.textContent = msg;
@@ -308,7 +321,7 @@
     $('score-num').textContent = String(rep.score);
     $('grade-letter').textContent = rep.grade;
     $('grade-letter').className = 'grade-letter ' + ((rep.grade === 'A' || rep.grade === 'B') ? 'is-ok' : 'is-bad');
-    $('grade-label').textContent = rep.gradeLabel + ' · 10-point setup audit' + (rep.gradeCapped ? ' · uncapped ' + rep.rawGrade + ' (' + rep.score + '/100)' : '');
+    $('grade-label').textContent = verdictLine(rep);
     var gw = $('gap-warning');
     if (gw) {
       if (rep.criticalWarning) { gw.textContent = rep.criticalWarning; gw.hidden = false; }
@@ -469,7 +482,8 @@
     x.fillText('/100', M + gw + Math.round(62 * S) + sw, gy - Math.round(6 * S));
     x.fillStyle = ink2;
     x.font = '400 ' + Math.round(28 * S) + 'px ' + sans;
-    x.fillText(rep.gradeLabel + ' — 10-point Claude Code setup audit', M, gy + Math.round(56 * S));
+    var cardVerdict = cardVerdictLine(rep);
+    x.fillText(cardVerdict, M, gy + Math.round(56 * S), W1 - 2 * M);
     x.fillStyle = dim;
     x.font = Math.round(14 * S) + 'px ' + mono;
     x.fillText('Anthropic 2026-12-16 best-practice reset + 2026 config supply-chain CVEs', M, gy + Math.round(90 * S));
@@ -751,6 +765,9 @@
   });
 
   /* exposed for the headless UI test */
+  window.__verdictLines = function (rep) {
+    return { ui: verdictLine(rep), card: cardVerdictLine(rep) };
+  };
   window.__buildCard = function (W, H, opts) {
     var o = { watermark: false };
     if (opts) { if (opts.watermark !== undefined) o.watermark = opts.watermark; }
