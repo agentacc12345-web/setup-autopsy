@@ -484,14 +484,32 @@
     x.fillStyle = ink2;
     x.font = '400 ' + Math.round(28 * S) + 'px ' + sans;
     var cardVerdict = cardVerdictLine(rep);
-    x.fillText(cardVerdict, M, gy + Math.round(56 * S), W1 - 2 * M);
+    var leftColW = Math.round(690 * S);
+    var cardBase = cardVerdict, cardCap = '';
+    if (rep.capSummary && cardVerdict.slice(-rep.capSummary.length) === rep.capSummary) {
+      cardBase = cardVerdict.slice(0, cardVerdict.length - rep.capSummary.length - 3); /* drop " — " */
+      cardCap = rep.capSummary;
+    }
+    var extraY = 0;
+    if (cardCap && x.measureText(cardVerdict).width > leftColW) {
+      /* Capped and too wide for the left column: final verdict on line 1, the cap summary
+         (the same engine capSummary string) on its own accent line — keeps the headline
+         from running into the 10-point ledger column. */
+      x.fillText(cardBase, M, gy + Math.round(56 * S), leftColW);
+      x.fillStyle = accent;
+      x.font = '600 ' + Math.round(25 * S) + 'px ' + sans;
+      x.fillText(cardCap, M, gy + Math.round(92 * S), leftColW);
+      extraY = Math.round(36 * S);
+    } else {
+      x.fillText(cardVerdict, M, gy + Math.round(56 * S), W1 - 2 * M);
+    }
     x.fillStyle = dim;
     x.font = Math.round(14 * S) + 'px ' + mono;
-    x.fillText('Anthropic 2026-12-16 best-practice reset + 2026 config supply-chain CVEs', M, gy + Math.round(90 * S));
+    x.fillText('Anthropic 2026-12-16 best-practice reset + 2026 config supply-chain CVEs', M, gy + Math.round(90 * S) + extraY);
     if (rep.criticalWarning) {
       x.fillStyle = accent; x.font = '600 ' + Math.round(19 * S) + 'px ' + mono;
       var cw = rep.criticalWarning.length > 78 ? rep.criticalWarning.slice(0, 75) + '…' : rep.criticalWarning;
-      x.fillText(cw, M, gy + Math.round(126 * S));
+      x.fillText(cw, M, gy + Math.round(126 * S) + extraY);
     }
 
     /* 10-point ledger bars */
