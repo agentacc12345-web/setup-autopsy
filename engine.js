@@ -222,6 +222,23 @@
   }
   /* Any check row at 0 points caps the letter grade at C, whatever the total adds up to. */
   var ZERO_ROW_GRADE_CAP = 'C';
+  /* Single source of truth for the cap wording. The HTML verdict line, the grade-card PNG
+     headline and the bundle README-APPLY note all embed these strings instead of building
+     the phrase themselves. Rows are sorted by the rubric's own row number (n) so the order
+     never depends on input key order. Returns null when the cap is not active. */
+  function capWording(zeroItems, gradeCapped, rawGradeLetter, score) {
+    if (!gradeCapped) return null;
+    var rows = (zeroItems || []).slice().sort(function (a, b) { return (a.n - b.n); });
+    var rowTexts = rows.map(function (it) { return it.short + ' ' + it.score + '/' + it.max; });
+    var listed = rowTexts.slice(0, 3).join(', ') + (rowTexts.length > 3 ? ' (+' + (rowTexts.length - 3) + ' more)' : '');
+    var label = 'capped at ' + ZERO_ROW_GRADE_CAP + ': ' + listed;
+    var precap = 'pre-cap ' + rawGradeLetter + ' (' + score + '/100)';
+    return {
+      label: label,
+      precap: precap,
+      summary: label + ' · ' + precap
+    };
+  }
   function itemStatus(it) {
     var ticks = it.ticks || [];
     if (ticks.length) {
@@ -930,16 +947,21 @@
     items.forEach(function (it) { it.status = itemStatus(it); });
     var score = items.reduce(function (a, it) { return a + it.score; }, 0);
     var rawGrade = gradeFor(score);
-    var zeroItems = items.filter(function (it) { return it.score === 0; });
+    /* Zero rows always in the rubric's own row order (DEFS n), never input/key order. */
+    var zeroItems = items.filter(function (it) { return it.score === 0; })
+      .sort(function (a, b) { return (a.n - b.n); });
     var gradeCapped = !!(zeroItems.length && gradeRank(rawGrade.letter) > gradeRank(ZERO_ROW_GRADE_CAP));
     var g = gradeCapped ? gradeFor(70) : rawGrade;
     var zeroNames = zeroItems.map(function (it) { return it.title; });
     var listedZeroNames = zeroNames.slice(0, 3).join(', ') + (zeroNames.length > 3 ? ' (+' + (zeroNames.length - 3) + ' more)' : '');
-    /* Verdict-line phrase when the cap is active: the capping row's short name and score,
-       e.g. "capped at C: sandbox 0/8" (multiple rows: "capped at C: autoMode 0/10, sandbox 0/8"). */
-    var zeroShortScores = zeroItems.map(function (it) { return it.short + ' ' + it.score + '/' + it.max; });
-    var listedCapRows = zeroShortScores.slice(0, 3).join(', ') + (zeroShortScores.length > 3 ? ' (+' + (zeroShortScores.length - 3) + ' more)' : '');
-    var capLabel = gradeCapped ? 'capped at ' + ZERO_ROW_GRADE_CAP + ': ' + listedCapRows : null;
+    /* Cap wording is built once here (capWording). The HTML verdict line, the grade-card
+       PNG headline and the README-APPLY note all read these fields and never rebuild it. */
+    var cap = capWording(zeroItems, gradeCapped, rawGrade.letter, score);
+    var capLabel = cap ? cap.label : null;
+    var capPrecap = cap ? cap.precap : null;
+    var capSummary = cap ? cap.summary : null;
+    var verdictLine = g.label + ' · 10-point setup audit' + (cap ? ' · ' + cap.summary : '');
+    var cardVerdictLine = g.label + ' — 10-point Claude Code setup audit' + (cap ? ' — ' + cap.summary : '');
     var criticalWarning = null;
     if (zeroItems.length) {
       var zeroWord = (zeroItems.length > 1 ? 'checks' : 'check') + ' at 0: ' + listedZeroNames;
@@ -975,7 +997,11 @@
       rawGradeLabel: rawGrade.label,
       gradeCapped: gradeCapped,
       capLabel: capLabel,
-      gradeCappedBy: zeroItems.map(function (it) { return { id: it.id, title: it.title, short: it.short, score: it.score, max: it.max }; }),
+      capPrecap: capPrecap,
+      capSummary: capSummary,
+      verdictLine: verdictLine,
+      cardVerdictLine: cardVerdictLine,
+      gradeCappedBy: zeroItems.map(function (it) { return { id: it.id, n: it.n, title: it.title, short: it.short, score: it.score, max: it.max }; }),
       criticalWarning: criticalWarning,
       items: items,
       ranked: ranked.map(function (it) { return it.id; }),
@@ -1381,9 +1407,9 @@
     L.push('```');
     L.push('');
     L.push('Case **' + report.caseNo + '** · graded **' + report.score + '/100 (' + report.grade + ')** on 2026-12-20 · rubric: Anthropic "Rethinking Claude Code best practices" (2026-12-16) + 2026 config supply-chain advisories.');
-    if (report.gradeCapped) {
+    if (report.capSummary) {
       L.push('');
-      L.push('> **Grade capped at ' + report.grade + '** — a check is at 0 points: ' + report.gradeCappedBy.map(function (x) { return x.short + ' ' + x.score + '/' + x.max + ' (' + x.title + ')'; }).join(', ') + '. The raw total reads ' + report.score + '/100 (' + report.rawGrade + '), but a 0-point row caps the letter until it is fixed.');
+      L.push('> **' + report.capSummary + '** — a check is at 0 points: ' + report.gradeCappedBy.map(function (x) { return x.short + ' ' + x.score + '/' + x.max + ' (' + x.title + ')'; }).join(', ') + '; a 0-point row caps the letter until it is fixed.');
     }
     L.push('');
     L.push('## What is in this bundle (8 files)');
@@ -1481,6 +1507,7 @@
     buildMergedSettings: buildMergedSettings,
     cleanClaudeMd: cleanClaudeMd,
     buildPatchFiles: buildPatchFiles,
+    capWording: capWording,
     parseSettings: parseSettings
   };
 });

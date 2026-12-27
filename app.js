@@ -39,17 +39,18 @@
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
-  /* Verdict line under the grade: when a 0-point row caps the grade, name it inline
-     ("capped at C: sandbox 0/8"); uncapped grades stay a plain label. */
-  function capRowText(rep) {
-    if (rep.capLabel) return rep.capLabel;
-    return 'capped at ' + rep.grade + ': ' + (rep.gradeCappedBy || []).map(function (x) { return x.short + ' ' + x.score + '/' + x.max; }).join(', ');
-  }
+  /* Verdict lines come from the engine (single source: report.verdictLine /
+     report.cardVerdictLine, built from report.capSummary) so the HTML line, the grade-card
+     PNG headline and the README-APPLY note cannot drift apart. This file only renders them. */
   function verdictLine(rep) {
-    return rep.gradeLabel + ' · 10-point setup audit' + (rep.gradeCapped ? ' · ' + capRowText(rep) + ' · uncapped ' + rep.rawGrade + ' (' + rep.score + '/100)' : '');
+    if (rep.verdictLine) return rep.verdictLine;
+    var base = rep.gradeLabel + ' · 10-point setup audit';
+    return rep.capSummary ? base + ' · ' + rep.capSummary : base;
   }
   function cardVerdictLine(rep) {
-    return rep.gradeLabel + ' — 10-point Claude Code setup audit' + (rep.gradeCapped ? ' — ' + capRowText(rep) : '');
+    if (rep.cardVerdictLine) return rep.cardVerdictLine;
+    var base = rep.gradeLabel + ' — 10-point Claude Code setup audit';
+    return rep.capSummary ? base + ' — ' + rep.capSummary : base;
   }
 
   function toast(msg) {
